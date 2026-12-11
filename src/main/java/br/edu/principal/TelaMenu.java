@@ -187,54 +187,50 @@ public class TelaMenu {
     private static void abrirAgenda(int usuarioId) {
         try {
             File pastaRaiz = obterPastaRaiz();
-            File repoAgenda = new File(pastaRaiz, "02-AgendaContatos");
-            File subAgenda = new File(repoAgenda, "src" + File.separator + "AgendaContatos");
+            File pastaAgenda = new File(pastaRaiz, "02-AgendaContatos" + File.separator + "src" + File.separator + "AgendaContatos");
+            File targetClasses = new File(pastaAgenda, "target" + File.separator + "classes");
+            File binAgenda = new File(pastaAgenda, "bin");
 
-            List<String> cp = new ArrayList<>();
-            carregarEntradasClasspath(subAgenda, cp);
-            carregarEntradasClasspath(repoAgenda, cp);
-
-            adicionarDiretorioSeExistir(new File(subAgenda, "bin"), cp);
-            adicionarDiretorioSeExistir(new File(repoAgenda, "bin"), cp);
-            adicionarDiretorioSeExistir(new File(subAgenda, "target" + File.separator + "classes"), cp);
-            adicionarDiretorioSeExistir(new File(repoAgenda, "target" + File.separator + "classes"), cp);
-
-            adicionarJarsPasta(new File(subAgenda, "lib"), cp);
-            adicionarJarsPasta(new File(repoAgenda, "lib"), cp);
-            adicionarDependenciasDoClasspathAtual(cp);
-
-            if (!classeExisteNoClasspath(cp, "br/edu/principal/Principal.class")) {
+            if (!targetClasses.exists() && !binAgenda.exists()) {
                 mostrarAviso("Agenda não compilada",
-                    "Não encontrei os arquivos compilados (.class) da Agenda.\n" +
-                    "No Eclipse, expanda AgendaContatos e salve Principal.java (Ctrl+S).");
+                    "Pastas target/classes e bin não encontradas em:\n" + pastaAgenda.getAbsolutePath() +
+                    "\n\nNo Eclipse, atualize o projeto AgendaContatos e tente novamente.");
                 return;
             }
 
-            File dirExecucao = subAgenda.isDirectory() ? subAgenda : repoAgenda;
+            List<String> cp = new ArrayList<>();
+            if (targetClasses.exists()) {
+                cp.add(targetClasses.getAbsolutePath());
+            }
+            if (binAgenda.exists()) {
+                cp.add(binAgenda.getAbsolutePath());
+            }
+
+            adicionarJarsPasta(new File(pastaAgenda, "lib"), cp);
+
+            // Reaproveita todas as bibliotecas .jar do Maven atual (JavaFX 21 + MySQL) sem colidir classes do Login
+            String classpathAtual = System.getProperty("java.class.path", "");
+            for (String entrada : classpathAtual.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+                if (entrada.toLowerCase().endsWith(".jar") && !cp.contains(entrada)) {
+                    cp.add(entrada);
+                }
+            }
+
             String javaBin = obterExecutavelJava();
             String classpath = String.join(File.pathSeparator, cp);
 
-            // Cria um .bat temporario para abrir a Agenda em uma janela de console interativa no Windows
-            File bat = File.createTempFile("sdamk_agenda_", ".bat");
-            bat.deleteOnExit();
-
-            String conteudoBat =
-                "@echo off\r\n" +
-                "chcp 65001 >nul\r\n" +
-                "title Agenda de Contatos - SDAMK (Usuario ID " + usuarioId + ")\r\n" +
-                "\"" + javaBin + "\" -Dfile.encoding=UTF-8 -cp \"" + classpath + "\" br.edu.principal.Principal " + usuarioId + "\r\n" +
-                "echo.\r\n" +
-                "pause\r\n";
-
-            Files.write(bat.toPath(), conteudoBat.getBytes(StandardCharsets.UTF_8));
-
             ProcessBuilder pb = new ProcessBuilder(
-                "cmd", "/c", "start", "Agenda de Contatos", bat.getAbsolutePath()
+                javaBin,
+                "-Dfile.encoding=UTF-8",
+                "-cp", classpath,
+                "br.edu.principal.Principal",
+                String.valueOf(usuarioId)
             );
-            pb.directory(dirExecucao);
+            pb.directory(pastaAgenda);
+            pb.inheritIO();
             pb.start();
 
-            System.out.println("[MENU] Agenda de Contatos iniciada para usuario_id=" + usuarioId);
+            System.out.println("[MENU] Agenda de Contatos (JavaFX) iniciada para usuario_id=" + usuarioId);
 
         } catch (Exception ex) {
             ex.printStackTrace();
