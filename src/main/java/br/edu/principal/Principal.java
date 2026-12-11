@@ -1,5 +1,6 @@
 package br.edu.principal;
 
+import br.edu.dao.UsuarioDAO;
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -25,7 +26,7 @@ import javafx.stage.Stage;
 
 public class Principal extends Application {
 
-    private Usuario usuarioAdmin = new Usuario("admin", "1234");
+    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
 
     @Override
     public void start(Stage primaryStage) {
@@ -39,10 +40,8 @@ public class Principal extends Application {
         conteudoCentral.setAlignment(Pos.CENTER);
         conteudoCentral.setPadding(new Insets(25, 40, 25, 40));
 
-        // Badge circular superior com ícone de usuário
         StackPane avatarBadge = criarAvatarTopo();
 
-        // Título e subtítulo
         Label lblTitulo = new Label("Login");
         lblTitulo.setStyle(
             "-fx-text-fill: #2e1065; " +
@@ -58,7 +57,6 @@ public class Principal extends Application {
             "-fx-font-weight: bold;"
         );
 
-        // Card principal claro/translúcido
         VBox cardBox = new VBox(16);
         cardBox.setMaxWidth(520);
         cardBox.setPadding(new Insets(24, 28, 28, 28));
@@ -71,7 +69,6 @@ public class Principal extends Application {
             "-fx-effect: dropshadow(three-pass-box, rgba(46, 16, 101, 0.18), 20, 0, 0, 8);"
         );
 
-        // Campo Usuário com aba superior roxa
         VBox grupoUsuario = criarGrupoCampo(
             "Usuário",
             criarIconeUsuario(14, Color.WHITE),
@@ -82,7 +79,6 @@ public class Principal extends Application {
         );
         TextField txtUsuario = (TextField) grupoUsuario.getProperties().get("campoTexto");
 
-        // Campo Senha com aba superior roxa e botão de mostrar/ocultar
         PasswordField txtSenha = new PasswordField();
         txtSenha.setPromptText("Digite sua senha");
         txtSenha.setStyle("-fx-background-color: transparent; -fx-text-fill: #1e1b4b; -fx-font-size: 15px; -fx-padding: 0;");
@@ -96,6 +92,7 @@ public class Principal extends Application {
         HBox.setHgrow(txtSenhaVisivel, Priority.ALWAYS);
 
         Button btnOlho = new Button("👁");
+        btnOlho.setFocusTraversable(false);
         btnOlho.setStyle(
             "-fx-background-color: transparent; " +
             "-fx-cursor: hand; " +
@@ -140,9 +137,9 @@ public class Principal extends Application {
         HBox caixaSenha = (HBox) grupoSenha.getProperties().get("caixaInput");
         caixaSenha.getChildren().add(btnOlho);
 
-        // Botão Entrar
         Button btnEntrar = new Button("Entrar");
         btnEntrar.setMaxWidth(Double.MAX_VALUE);
+        btnEntrar.setDefaultButton(true);
         btnEntrar.setStyle(
             "-fx-background-color: linear-gradient(to right, #5b21b6, #6d28d9, #5b21b6); " +
             "-fx-text-fill: white; " +
@@ -160,23 +157,40 @@ public class Principal extends Application {
         Label lblMensagem = new Label();
         lblMensagem.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
 
-        btnEntrar.setOnAction(e -> {
+        Runnable acaoEntrar = () -> {
             String senhaDigitada = txtSenha.isVisible() ? txtSenha.getText() : txtSenhaVisivel.getText();
-            String usuarioDigitado = txtUsuario.getText();
+            String usuarioDigitado = txtUsuario.getText().trim();
 
-            if (usuarioAdmin.validar(usuarioDigitado, senhaDigitada)) {
-                lblMensagem.setStyle("-fx-text-fill: #15803d; -fx-font-weight: bold; -fx-font-size: 14px;");
-                lblMensagem.setText("Login realizado com sucesso!");
-                TelaMenu.mostrar(primaryStage, usuarioDigitado);
-            } else {
+            if (usuarioDigitado.isEmpty() || senhaDigitada.isEmpty()) {
                 lblMensagem.setStyle("-fx-text-fill: #dc2626; -fx-font-weight: bold; -fx-font-size: 14px;");
-                lblMensagem.setText("Usuário ou senha inválidos!");
+                lblMensagem.setText("Preencha usuário e senha!");
+                return;
             }
-        });
+
+            try {
+                Usuario usuarioAutenticado = usuarioDAO.autenticar(usuarioDigitado, senhaDigitada);
+
+                if (usuarioAutenticado != null) {
+                    lblMensagem.setStyle("-fx-text-fill: #15803d; -fx-font-weight: bold; -fx-font-size: 14px;");
+                    lblMensagem.setText("Login realizado com sucesso!");
+                    TelaMenu.mostrar(primaryStage, usuarioAutenticado);
+                } else {
+                    lblMensagem.setStyle("-fx-text-fill: #dc2626; -fx-font-weight: bold; -fx-font-size: 14px;");
+                    lblMensagem.setText("Usuário ou senha inválidos!");
+                }
+            } catch (RuntimeException ex) {
+                lblMensagem.setStyle("-fx-text-fill: #dc2626; -fx-font-weight: bold; -fx-font-size: 14px;");
+                lblMensagem.setText("Erro ao conectar com o banco de dados!");
+            }
+        };
+
+        btnEntrar.setOnAction(e -> acaoEntrar.run());
+        txtUsuario.setOnAction(e -> acaoEntrar.run());
+        txtSenha.setOnAction(e -> acaoEntrar.run());
+        txtSenhaVisivel.setOnAction(e -> acaoEntrar.run());
 
         cardBox.getChildren().addAll(grupoUsuario, grupoSenha, btnEntrar);
 
-        // Emblema de Pokébola encaixado na base inferior do card
         StackPane cardComEmblema = new StackPane();
         cardComEmblema.setAlignment(Pos.BOTTOM_CENTER);
         StackPane.setMargin(cardBox, new Insets(0, 0, 14, 0));
@@ -205,7 +219,6 @@ public class Principal extends Application {
     ) {
         VBox wrapper = new VBox(0);
 
-        // Aba superior roxa
         HBox aba = new HBox(8);
         aba.setAlignment(Pos.CENTER_LEFT);
         aba.setMaxWidth(155);
@@ -222,7 +235,6 @@ public class Principal extends Application {
         lblAba.setStyle("-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px;");
         aba.getChildren().addAll(iconeAba, lblAba);
 
-        // Caixa branca do campo
         HBox caixaInput = new HBox(12);
         caixaInput.setAlignment(Pos.CENTER_LEFT);
         caixaInput.setPadding(new Insets(12, 16, 12, 16));
@@ -320,14 +332,12 @@ public class Principal extends Application {
         gc.setFill(baseGrad);
         gc.fillRect(0, 0, w, h);
 
-        // Marcas d'água de Pokébola ao fundo
         desenharMarcaPokebola(gc, w * 0.90, h * 0.25, 130, Color.rgb(109, 40, 217, 0.22));
         desenharMarcaPokebola(gc, w * 0.23, h * 0.24, 34, Color.rgb(139, 92, 246, 0.22));
         desenharMarcaPokebola(gc, w * 0.93, h * 0.56, 36, Color.rgb(139, 92, 246, 0.22));
         desenharMarcaPokebola(gc, w * 0.03, h * 0.65, 95, Color.rgb(139, 92, 246, 0.20));
         desenharMarcaPokebola(gc, w * 0.07, h * 0.85, 28, Color.rgb(139, 92, 246, 0.20));
 
-        // Faixas geométricas superiores esquerdas (amarelo e roxo)
         gc.setFill(Color.web("#facc15"));
         gc.fillPolygon(
             new double[]{0, w * 0.26, w * 0.04, 0},
@@ -342,7 +352,6 @@ public class Principal extends Application {
             5
         );
 
-        // Faixas geométricas inferiores direitas (roxo e amarelo)
         gc.setFill(Color.web("#4c1d95"));
         gc.fillPolygon(
             new double[]{w * 0.72, w, w, w * 0.52},

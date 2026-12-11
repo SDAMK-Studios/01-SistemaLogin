@@ -22,25 +22,31 @@ import javafx.stage.Stage;
 
 public class TelaMenu {
 
-    // Exibe a tela de menu principal na mesma janela (Stage) do sistema
+    // Sobrecarga mantida por compatibilidade
     public static void mostrar(Stage stage, String nomeUsuario) {
+        Usuario temp = new Usuario(1, nomeUsuario, nomeUsuario, "", "JOGADOR");
+        mostrar(stage, temp);
+    }
+
+    // Exibe a tela de menu principal na mesma janela (Stage) do sistema
+    public static void mostrar(Stage stage, Usuario usuarioLogado) {
         stage.setTitle("Menu Principal - Sistema Pokémon");
 
-        // StackPane principal para sobrepor o fundo desenhado no Canvas ao conteúdo da tela
+        String nomeExibicao = (usuarioLogado != null && usuarioLogado.getLogin() != null)
+                ? usuarioLogado.getLogin()
+                : "Treinador";
+
         StackPane rootStack = new StackPane();
         Canvas fundoCanvas = new Canvas(820, 680);
         desenharFundoTematico(fundoCanvas);
 
-        // Container vertical centralizado com os elementos da tela
         VBox conteudo = new VBox(22);
         conteudo.setAlignment(Pos.CENTER);
         conteudo.setPadding(new Insets(30, 40, 30, 40));
 
-        // Emblema circular superior com o ícone de usuário
         StackPane topoBadge = criarBadgeTopo();
 
-        // Saudação com o nome do usuário autenticado
-        Label lblTitulo = new Label("Olá, " + nomeUsuario + "!");
+        Label lblTitulo = new Label("Olá, " + nomeExibicao + "!");
         lblTitulo.setStyle(
             "-fx-text-fill: #2e1065; " +
             "-fx-font-size: 36px; " +
@@ -48,7 +54,6 @@ public class TelaMenu {
             "-fx-effect: dropshadow(gaussian, rgba(255,255,255,0.95), 4, 0.8, 0, 0);"
         );
 
-        // Painel translúcido que agrupa os atalhos de aplicativos e o botão de sair
         VBox painelMenu = new VBox(22);
         painelMenu.setAlignment(Pos.CENTER);
         painelMenu.setMaxWidth(540);
@@ -62,27 +67,23 @@ public class TelaMenu {
             "-fx-effect: dropshadow(three-pass-box, rgba(46, 16, 101, 0.18), 20, 0, 0, 8);"
         );
 
-        // Container horizontal para os cards dos módulos lado a lado
         HBox containerApps = new HBox(22);
         containerApps.setAlignment(Pos.CENTER);
 
-        // Card da esquerda: Agenda de contatos
         VBox cardApp1 = criarCardApp("📇", "Agenda", "Agenda de contatos");
         cardApp1.setOnMouseClicked(e -> {
-            // Futuramente, substitua este aviso pela abertura da tela da Agenda
-            mostrarAviso("Agenda", "Abrindo a Agenda de contatos...");
+            int idUsuario = (usuarioLogado != null) ? usuarioLogado.getId() : 1;
+            mostrarAviso("Agenda", "Abrindo a Agenda de contatos (Usuário ID: " + idUsuario + ")...");
         });
 
-        // Card da direita: Jogo PokéIF
         VBox cardApp2 = criarCardApp("🎮", "PokéIF", "Jogo PokéIF");
         cardApp2.setOnMouseClicked(e -> {
-            // Futuramente, substitua este aviso pela abertura da tela do jogo PokéIF
-            mostrarAviso("PokéIF", "Abrindo o jogo PokéIF...");
+            int idUsuario = (usuarioLogado != null) ? usuarioLogado.getId() : 1;
+            mostrarAviso("PokéIF", "Abrindo o jogo PokéIF (Usuário ID: " + idUsuario + ")...");
         });
 
         containerApps.getChildren().addAll(cardApp1, cardApp2);
 
-        // Botão para encerrar a sessão e retornar à tela de login
         Button btnSair = new Button("Sair da conta");
         btnSair.setStyle(
             "-fx-background-color: linear-gradient(to right, #5b21b6, #6d28d9, #5b21b6); " +
@@ -103,7 +104,6 @@ public class TelaMenu {
 
         painelMenu.getChildren().addAll(containerApps, btnSair);
 
-        // Encaixa o emblema de Pokébola na parte inferior central do painel
         StackPane painelComEmblema = new StackPane();
         painelComEmblema.setAlignment(Pos.BOTTOM_CENTER);
         StackPane.setMargin(painelMenu, new Insets(0, 0, 14, 0));
@@ -114,7 +114,6 @@ public class TelaMenu {
 
         Scene scene = new Scene(rootStack, 820, 680);
 
-        // Faz o Canvas acompanhar o tamanho da cena e redesenhar ao redimensionar
         fundoCanvas.widthProperty().bind(scene.widthProperty());
         fundoCanvas.heightProperty().bind(scene.heightProperty());
         fundoCanvas.widthProperty().addListener((obs, o, n) -> desenharFundoTematico(fundoCanvas));
@@ -123,14 +122,12 @@ public class TelaMenu {
         stage.setScene(scene);
     }
 
-    // Cria um card clicável com tag superior, ícone, título e descrição
     private static VBox criarCardApp(String icone, String titulo, String descricao) {
         VBox card = new VBox(8);
         card.setAlignment(Pos.CENTER);
         card.setPrefSize(200, 185);
         card.setPadding(new Insets(20));
 
-        // Etiqueta superior identificando o módulo
         Label lblAba = new Label(titulo.toUpperCase());
         lblAba.setStyle(
             "-fx-background-color: linear-gradient(to right, #4c1d95, #6d28d9); " +
@@ -170,8 +167,6 @@ public class TelaMenu {
             "-fx-cursor: hand;";
 
         card.setStyle(estiloNormal);
-
-        // Destaca o card quando o mouse passa por cima
         card.setOnMouseEntered(e -> card.setStyle(estiloHover));
         card.setOnMouseExited(e -> card.setStyle(estiloNormal));
 
@@ -179,7 +174,6 @@ public class TelaMenu {
         return card;
     }
 
-    // Cria o círculo roxo do topo com o ícone vetorial de usuário
     private static StackPane criarBadgeTopo() {
         StackPane badge = new StackPane();
         Circle externo = new Circle(38);
@@ -188,7 +182,6 @@ public class TelaMenu {
         externo.setStrokeWidth(3);
         externo.setEffect(new DropShadow(10, Color.rgb(76, 29, 149, 0.35)));
 
-        // Geometria vetorial do ícone de usuário ajustada para 28px
         SVGPath iconeUsuario = new SVGPath();
         iconeUsuario.setContent(
             "M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"
@@ -202,7 +195,6 @@ public class TelaMenu {
         return badge;
     }
 
-    // Cria o pequeno emblema de Pokébola na borda inferior do painel
     private static StackPane criarEmblemaPokebola() {
         StackPane emblem = new StackPane();
         emblem.setPrefSize(34, 34);
@@ -223,7 +215,6 @@ public class TelaMenu {
         return emblem;
     }
 
-    // Desenha o gradiente de fundo, marcas d'água de Pokébola e faixas geométricas
     private static void desenharFundoTematico(Canvas canvas) {
         double w = canvas.getWidth();
         double h = canvas.getHeight();
@@ -239,14 +230,12 @@ public class TelaMenu {
         gc.setFill(baseGrad);
         gc.fillRect(0, 0, w, h);
 
-        // Marcas d'água de Pokébola distribuídas pelo fundo
         desenharMarcaPokebola(gc, w * 0.90, h * 0.25, 130, Color.rgb(109, 40, 217, 0.22));
         desenharMarcaPokebola(gc, w * 0.23, h * 0.24, 34, Color.rgb(139, 92, 246, 0.22));
         desenharMarcaPokebola(gc, w * 0.93, h * 0.56, 36, Color.rgb(139, 92, 246, 0.22));
         desenharMarcaPokebola(gc, w * 0.03, h * 0.65, 95, Color.rgb(139, 92, 246, 0.20));
         desenharMarcaPokebola(gc, w * 0.07, h * 0.85, 28, Color.rgb(139, 92, 246, 0.20));
 
-        // Faixas geométricas superiores esquerdas (amarelo e roxo)
         gc.setFill(Color.web("#facc15"));
         gc.fillPolygon(
             new double[]{0, w * 0.26, w * 0.04, 0},
@@ -261,7 +250,6 @@ public class TelaMenu {
             5
         );
 
-        // Faixas geométricas inferiores direitas (roxo e amarelo)
         gc.setFill(Color.web("#4c1d95"));
         gc.fillPolygon(
             new double[]{w * 0.72, w, w, w * 0.52},
@@ -277,7 +265,6 @@ public class TelaMenu {
         );
     }
 
-    // Desenha o contorno de uma Pokébola estilizada no Canvas
     private static void desenharMarcaPokebola(GraphicsContext gc, double cx, double cy, double r, Color cor) {
         gc.save();
         gc.setStroke(cor);
@@ -289,7 +276,6 @@ public class TelaMenu {
         gc.restore();
     }
 
-    // Exibe uma janela de alerta informativa temporária ao clicar nos cards
     private static void mostrarAviso(String titulo, String msg) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(titulo);
