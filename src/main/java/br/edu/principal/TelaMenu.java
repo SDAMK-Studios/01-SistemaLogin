@@ -1,5 +1,13 @@
 package br.edu.principal;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -73,13 +81,13 @@ public class TelaMenu {
         VBox cardApp1 = criarCardApp("📇", "Agenda", "Agenda de contatos");
         cardApp1.setOnMouseClicked(e -> {
             int idUsuario = (usuarioLogado != null) ? usuarioLogado.getId() : 1;
-            mostrarAviso("Agenda", "Abrindo a Agenda de contatos (Usuário ID: " + idUsuario + ")...");
+            abrirAgenda(idUsuario);
         });
 
         VBox cardApp2 = criarCardApp("🎮", "PokéIF", "Jogo PokéIF");
         cardApp2.setOnMouseClicked(e -> {
             int idUsuario = (usuarioLogado != null) ? usuarioLogado.getId() : 1;
-            mostrarAviso("PokéIF", "Abrindo o jogo PokéIF (Usuário ID: " + idUsuario + ")...");
+            abrirPokeIf(idUsuario);
         });
 
         containerApps.getChildren().addAll(cardApp1, cardApp2);
@@ -121,6 +129,216 @@ public class TelaMenu {
 
         stage.setScene(scene);
     }
+
+    // =========================================================================
+    // INTEGRACAO DOS MODULOS (AGENDA E POKEIF) VIA PROCESSO ISOLADO
+    // =========================================================================
+
+    private static void abrirPokeIf(int usuarioId) {
+        try {
+            File pastaRaiz = obterPastaRaiz();
+            File repoPokeIf = new File(pastaRaiz, "03-PokeIf");
+            File subPokeIf = new File(repoPokeIf, "src" + File.separator + "PokeIf");
+
+            List<String> cp = new ArrayList<>();
+            carregarEntradasClasspath(subPokeIf, cp);
+            carregarEntradasClasspath(repoPokeIf, cp);
+
+            adicionarDiretorioSeExistir(new File(subPokeIf, "bin"), cp);
+            adicionarDiretorioSeExistir(new File(repoPokeIf, "bin"), cp);
+            adicionarDiretorioSeExistir(new File(subPokeIf, "target" + File.separator + "classes"), cp);
+            adicionarDiretorioSeExistir(new File(repoPokeIf, "target" + File.separator + "classes"), cp);
+            adicionarDiretorioSeExistir(new File(subPokeIf, "res"), cp);
+            adicionarDiretorioSeExistir(new File(repoPokeIf, "res"), cp);
+
+            adicionarJarsPasta(new File(subPokeIf, "lib"), cp);
+            adicionarJarsPasta(new File(repoPokeIf, "lib"), cp);
+            adicionarDependenciasDoClasspathAtual(cp);
+
+            if (!classeExisteNoClasspath(cp, "Principal/Principal.class")) {
+                mostrarAviso("PokéIF não compilado",
+                    "Não encontrei os arquivos compilados (.class) do PokéIF.\n" +
+                    "No Eclipse, abra o projeto PokeIf e salve um arquivo (Ctrl+S) para compilar.");
+                return;
+            }
+
+            File dirExecucao = subPokeIf.isDirectory() ? subPokeIf : repoPokeIf;
+            String javaBin = obterExecutavelJava();
+            String classpath = String.join(File.pathSeparator, cp);
+
+            ProcessBuilder pb = new ProcessBuilder(
+                javaBin,
+                "-cp", classpath,
+                "Principal.Principal",
+                String.valueOf(usuarioId)
+            );
+            pb.directory(dirExecucao);
+            pb.inheritIO();
+            pb.start();
+
+            System.out.println("[MENU] PokéIF iniciado para usuario_id=" + usuarioId);
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            mostrarAviso("Erro ao abrir PokéIF", "Não foi possível iniciar o jogo:\n" + ex.getMessage());
+        }
+    }
+
+    private static void abrirAgenda(int usuarioId) {
+        try {
+            File pastaRaiz = obterPastaRaiz();
+            File repoAgenda = new File(pastaRaiz, "02-AgendaContatos");
+            File subAgenda = new File(repoAgenda, "src" + File.separator + "AgendaContatos");
+
+            List<String> cp = new ArrayList<>();
+            carregarEntradasClasspath(subAgenda, cp);
+            carregarEntradasClasspath(repoAgenda, cp);
+
+            adicionarDiretorioSeExistir(new File(subAgenda, "bin"), cp);
+            adicionarDiretorioSeExistir(new File(repoAgenda, "bin"), cp);
+            adicionarDiretorioSeExistir(new File(subAgenda, "target" + File.separator + "classes"), cp);
+            adicionarDiretorioSeExistir(new File(repoAgenda, "target" + File.separator + "classes"), cp);
+
+            adicionarJarsPasta(new File(subAgenda, "lib"), cp);
+            adicionarJarsPasta(new File(repoAgenda, "lib"), cp);
+            adicionarDependenciasDoClasspathAtual(cp);
+
+            if (!classeExisteNoClasspath(cp, "br/edu/principal/Principal.class")) {
+                mostrarAviso("Agenda não compilada",
+                    "Não encontrei os arquivos compilados (.class) da Agenda.\n" +
+                    "No Eclipse, expanda AgendaContatos e salve Principal.java (Ctrl+S).");
+                return;
+            }
+
+            File dirExecucao = subAgenda.isDirectory() ? subAgenda : repoAgenda;
+            String javaBin = obterExecutavelJava();
+            String classpath = String.join(File.pathSeparator, cp);
+
+            // Cria um .bat temporario para abrir a Agenda em uma janela de console interativa no Windows
+            File bat = File.createTempFile("sdamk_agenda_", ".bat");
+            bat.deleteOnExit();
+
+            String conteudoBat =
+                "@echo off\r\n" +
+                "chcp 65001 >nul\r\n" +
+                "title Agenda de Contatos - SDAMK (Usuario ID " + usuarioId + ")\r\n" +
+                "\"" + javaBin + "\" -Dfile.encoding=UTF-8 -cp \"" + classpath + "\" br.edu.principal.Principal " + usuarioId + "\r\n" +
+                "echo.\r\n" +
+                "pause\r\n";
+
+            Files.write(bat.toPath(), conteudoBat.getBytes(StandardCharsets.UTF_8));
+
+            ProcessBuilder pb = new ProcessBuilder(
+                "cmd", "/c", "start", "Agenda de Contatos", bat.getAbsolutePath()
+            );
+            pb.directory(dirExecucao);
+            pb.start();
+
+            System.out.println("[MENU] Agenda de Contatos iniciada para usuario_id=" + usuarioId);
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            mostrarAviso("Erro ao abrir Agenda", "Não foi possível iniciar a Agenda:\n" + ex.getMessage());
+        }
+    }
+
+    private static void carregarEntradasClasspath(File pastaProjeto, List<String> cp) {
+        if (pastaProjeto == null || !pastaProjeto.isDirectory()) return;
+        File arquivoClasspath = new File(pastaProjeto, ".classpath");
+        if (!arquivoClasspath.isFile()) return;
+
+        try {
+            String xml = Files.readString(arquivoClasspath.toPath(), StandardCharsets.UTF_8);
+            Matcher tagMatcher = Pattern.compile("<classpathentry\\b([^>]*)>").matcher(xml);
+            while (tagMatcher.find()) {
+                String attrs = tagMatcher.group(1);
+                String kind = extrairAtributoXml(attrs, "kind");
+                String pathRel = extrairAtributoXml(attrs, "path");
+                if (("lib".equals(kind) || "output".equals(kind)) && pathRel != null) {
+                    File alvo = new File(pathRel);
+                    if (!alvo.isAbsolute()) {
+                        alvo = new File(pastaProjeto, pathRel);
+                    }
+                    adicionarCaminhoUnico(alvo, cp);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String extrairAtributoXml(String attrs, String nomeAtributo) {
+        Matcher m = Pattern.compile("\\b" + nomeAtributo + "\\s*=\\s*\"([^\"]+)\"").matcher(attrs);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private static boolean classeExisteNoClasspath(List<String> cp, String caminhoRelativoClass) {
+        for (String entrada : cp) {
+            File base = new File(entrada);
+            if (base.isDirectory() && new File(base, caminhoRelativoClass).isFile()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void adicionarDiretorioSeExistir(File dir, List<String> cp) {
+        if (dir != null && dir.isDirectory()) {
+            adicionarCaminhoUnico(dir, cp);
+        }
+    }
+
+    private static void adicionarCaminhoUnico(File arquivoOuPasta, List<String> cp) {
+        if (arquivoOuPasta == null || !arquivoOuPasta.exists()) return;
+        try {
+            String abs = arquivoOuPasta.getCanonicalPath();
+            if (!cp.contains(abs)) {
+                cp.add(abs);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static File obterPastaRaiz() {
+        File dirAtual = new File(System.getProperty("user.dir"));
+        File pai = dirAtual.getParentFile();
+        return (pai != null) ? pai : dirAtual;
+    }
+
+    private static String obterExecutavelJava() {
+        String javaHome = System.getProperty("java.home");
+        File javaExe = new File(javaHome, "bin" + File.separator + "java.exe");
+        if (javaExe.exists()) {
+            return javaExe.getAbsolutePath();
+        }
+        return new File(javaHome, "bin" + File.separator + "java").getAbsolutePath();
+    }
+
+    private static void adicionarDependenciasDoClasspathAtual(List<String> cp) {
+        String classpathAtual = System.getProperty("java.class.path", "");
+        for (String entrada : classpathAtual.split(Pattern.quote(File.pathSeparator))) {
+            String lower = entrada.toLowerCase();
+            if ((lower.contains("mysql-connector") || lower.contains("gson")) && !cp.contains(entrada)) {
+                cp.add(entrada);
+            }
+        }
+    }
+
+    private static void adicionarJarsPasta(File pastaLib, List<String> cp) {
+        if (pastaLib != null && pastaLib.isDirectory()) {
+            File[] arquivos = pastaLib.listFiles();
+            if (arquivos != null) {
+                for (File f : arquivos) {
+                    if (f.getName().toLowerCase().endsWith(".jar")) {
+                        adicionarCaminhoUnico(f, cp);
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // COMPONENTES VISUAIS (INALTERADOS)
+    // =========================================================================
 
     private static VBox criarCardApp(String icone, String titulo, String descricao) {
         VBox card = new VBox(8);
