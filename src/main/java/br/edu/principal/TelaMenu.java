@@ -377,17 +377,24 @@ public class TelaMenu {
     }
 
     private static File obterPastaRaiz() {
-        File atual = new File(System.getProperty("user.dir")).getAbsoluteFile();
-        File cursor = atual;
-        for (int i = 0; i < 4 && cursor != null; i++) {
-            if (new File(cursor, "02-AgendaContatos").exists()
-                    || new File(cursor, "03-PokeIf").exists()
-                    || new File(cursor, "modules").exists()) {
-                return cursor;
-            }
-            cursor = cursor.getParentFile();
+        File dirAtual = new File(System.getProperty("user.dir"));
+
+        // 1) Instalador jpackage: --app-content fica dentro da subpasta "app"
+        File subApp = new File(dirAtual, "app");
+        if (new File(subApp, "02-AgendaContatos").isDirectory()
+                || new File(subApp, "03-PokeIf").isDirectory()) {
+            return subApp;
         }
-        return atual.getParentFile() != null ? atual.getParentFile() : atual;
+
+        // 2) Execucao portatil na mesma pasta dos modulos
+        if (new File(dirAtual, "02-AgendaContatos").isDirectory()
+                || new File(dirAtual, "03-PokeIf").isDirectory()) {
+            return dirAtual;
+        }
+
+        // 3) Execucao no Eclipse dentro de 01-SistemaLogin
+        File pai = dirAtual.getParentFile();
+        return (pai != null) ? pai : dirAtual;
     }
 
     private static File resolverPastaModulo(File pastaRaiz, String caminhoDev, String caminhoDist) {
