@@ -1,7 +1,7 @@
--- ==========================================================
--- BANCO DE DADOS UNICO - SDAMK STUDIOS (V1.0)
--- Modulos: 01-SistemaLogin | 02-AgendaContatos | 03-PokeIf
--- ==========================================================
+-- ============================================================================
+-- SDAMK Studios - Schema Oficial V2 (sdamk_db)
+-- Compativel com MySQL 8.0+ (Local e Nuvem)
+-- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS sdamk_db
     CHARACTER SET utf8mb4
@@ -9,41 +9,36 @@ CREATE DATABASE IF NOT EXISTS sdamk_db
 
 USE sdamk_db;
 
--- ----------------------------------------------------------
--- 1. TABELA DE USUARIOS (01-SistemaLogin)
--- ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS usuarios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     login VARCHAR(50) NOT NULL UNIQUE,
-    senha_hash VARCHAR(64) NOT NULL,
+    senha_hash VARCHAR(255) NULL,
     nome VARCHAR(100) NOT NULL,
-    email VARCHAR(120),
+    nome_exibicao VARCHAR(100) NULL,
+    email VARCHAR(150) NULL,
     perfil VARCHAR(30) DEFAULT 'JOGADOR',
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    foto_perfil MEDIUMBLOB NULL,
+    tema_preferido VARCHAR(20) NOT NULL DEFAULT 'SDAMK',
+    sons_ativos BOOLEAN NOT NULL DEFAULT TRUE,
+    volume_sons DOUBLE NOT NULL DEFAULT 0.75,
+    google_id VARCHAR(100) NULL,
+    codigo_recuperacao VARCHAR(10) NULL,
+    expiracao_codigo DATETIME NULL,
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_usuarios_email UNIQUE (email),
+    CONSTRAINT uq_usuarios_google_id UNIQUE (google_id)
 );
 
--- Usuario inicial temporario da V1: admin / 1234 (salvo em SHA-256)
-INSERT IGNORE INTO usuarios (id, login, senha_hash, nome, email, perfil)
-VALUES (1, 'admin', SHA2('1234', 256), 'Administrador', 'admin@sdamk.com', 'ADMIN');
-
--- ----------------------------------------------------------
--- 2. TABELA DE CONTATOS (02-AgendaContatos)
--- Privacidade por usuario via usuario_id (FK)
--- ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tbContato (
     id INT AUTO_INCREMENT PRIMARY KEY,
     usuario_id INT NOT NULL DEFAULT 1,
     nome VARCHAR(100) NOT NULL,
     cel VARCHAR(30),
     email VARCHAR(120),
-    CONSTRAINT fk_contato_usuario
-        FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
-        ON DELETE CASCADE
+    CONSTRAINT fk_contato_usuario FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
--- ----------------------------------------------------------
--- 3. TABELA DE PROGRESSO DO JOGO (03-PokeIf)
--- ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS pokeif_progresso (
     usuario_id INT PRIMARY KEY,
     inicial_escolhido BOOLEAN NOT NULL DEFAULT FALSE,
@@ -59,14 +54,10 @@ CREATE TABLE IF NOT EXISTS pokeif_progresso (
     final_jogo VARCHAR(30) NOT NULL DEFAULT 'NENHUM',
     wilson_derrotado BOOLEAN NOT NULL DEFAULT FALSE,
     atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_progresso_usuario
-        FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
-        ON DELETE CASCADE
+    CONSTRAINT fk_progresso_usuario FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
--- ----------------------------------------------------------
--- 4. TABELA DA EQUIPE POKEMON (03-PokeIf)
--- ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS pokeif_equipe (
     id INT AUTO_INCREMENT PRIMARY KEY,
     usuario_id INT NOT NULL,
@@ -77,7 +68,21 @@ CREATE TABLE IF NOT EXISTS pokeif_equipe (
     hp_atual INT NOT NULL DEFAULT 20,
     hp_max INT NOT NULL DEFAULT 20,
     CONSTRAINT uq_usuario_slot UNIQUE (usuario_id, slot),
-    CONSTRAINT fk_equipe_usuario
-        FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
-        ON DELETE CASCADE
+    CONSTRAINT fk_equipe_usuario FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+-- Conta administrativa padrao (senha: 1234 em SHA-256)
+INSERT IGNORE INTO usuarios (id, login, senha_hash, nome, nome_exibicao, email, perfil, tema_preferido, sons_ativos, volume_sons)
+VALUES (
+    1,
+    'admin',
+    '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',
+    'Administrador',
+    'Administrador',
+    'admin@sdamk.com',
+    'ADMIN',
+    'SDAMK',
+    TRUE,
+    0.75
 );

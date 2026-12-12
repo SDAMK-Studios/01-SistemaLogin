@@ -1,200 +1,286 @@
 package br.edu.principal;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import br.edu.dao.UsuarioDAO;
+import br.edu.util.SomUtil;
+import br.edu.util.TemaUtil;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.effect.DropShadow;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.LinearGradient;
-import javafx.scene.paint.Stop;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 
+/**
+ * Menu Principal V2 da SDAMK Studios.
+ * - Exibe avatar circular (foto do MySQL ou iniciais) e saudacao personalizada.
+ * - Aplica os 5 temas CSS e efeitos sonoros sincronizados.
+ * - Recarrega tema/som/perfil automaticamente ao voltar da Agenda de Contatos.
+ * - Abre 02-AgendaContatos (JavaFX) e 03-PokeIf (injetando mysql-connector-j no classpath).
+ */
 public class TelaMenu {
 
-    // Sobrecarga mantida por compatibilidade
+    // Sobrecarga mantida por compatibilidade com chamadas legadas da V1
     public static void mostrar(Stage stage, String nomeUsuario) {
-        Usuario temp = new Usuario(1, nomeUsuario, nomeUsuario, "", "JOGADOR");
-        mostrar(stage, temp);
+        Usuario fallback = new Usuario(1, nomeUsuario, nomeUsuario, "", "JOGADOR");
+        mostrar(stage, fallback);
     }
 
-    // Exibe a tela de menu principal na mesma janela (Stage) do sistema
-    public static void mostrar(Stage stage, Usuario usuarioLogado) {
-        stage.setTitle("Menu Principal - Sistema Pokémon");
+    public static void mostrar(Stage stage, Usuario usuarioInicial) {
+        final Usuario[] usuarioAtual = new Usuario[] { usuarioInicial };
+        final UsuarioDAO usuarioDAO = new UsuarioDAO();
 
-        String nomeExibicao = (usuarioLogado != null && usuarioLogado.getLogin() != null)
-                ? usuarioLogado.getLogin()
-                : "Treinador";
+        stage.setTitle("Menu Principal - SDAMK Studios");
+        TemaUtil.aplicarIcone(stage);
 
-        StackPane rootStack = new StackPane();
-        Canvas fundoCanvas = new Canvas(820, 680);
-        desenharFundoTematico(fundoCanvas);
+        BorderPane root = new BorderPane();
+        root.getStyleClass().add("menu-root");
 
-        VBox conteudo = new VBox(22);
-        conteudo.setAlignment(Pos.CENTER);
-        conteudo.setPadding(new Insets(30, 40, 30, 40));
+        // --- Barra Superior ---
+        HBox header = new HBox(12);
+        header.getStyleClass().add("header-bar");
+        header.setAlignment(Pos.CENTER_LEFT);
 
-        StackPane topoBadge = criarBadgeTopo();
+        Image logo = TemaUtil.carregarIconeSdamk();
+        if (logo != null) {
+            ImageView ivLogo = new ImageView(logo);
+            ivLogo.setFitWidth(34);
+            ivLogo.setFitHeight(34);
+            ivLogo.setPreserveRatio(false);
+            ivLogo.setSmooth(true);
+            ivLogo.setClip(new Circle(17, 17, 17));
+            header.getChildren().add(ivLogo);
+        }
 
-        Label lblTitulo = new Label("Olá, " + nomeExibicao + "!");
-        lblTitulo.setStyle(
-            "-fx-text-fill: #2e1065; " +
-            "-fx-font-size: 36px; " +
-            "-fx-font-weight: 900; " +
-            "-fx-effect: dropshadow(gaussian, rgba(255,255,255,0.95), 4, 0.8, 0, 0);"
+        Label lblMarca = new Label("SDAMK Studios");
+        lblMarca.getStyleClass().add("title-section");
+
+        Label badgeV2 = new Label("V2.0");
+        badgeV2.getStyleClass().add("badge-accent");
+
+        Region espacoHeader = new Region();
+        HBox.setHgrow(espacoHeader, Priority.ALWAYS);
+
+        Button btnConfig = new Button("⚙  Configurações & Perfil");
+        btnConfig.getStyleClass().add("btn-secondary");
+        SomUtil.anexarSomBotao(btnConfig);
+
+        Button btnSair = new Button("Sair");
+        btnSair.getStyleClass().add("btn-danger");
+        SomUtil.anexarSomBotao(btnSair);
+
+        header.getChildren().addAll(lblMarca, badgeV2, espacoHeader, btnConfig, btnSair);
+        root.setTop(header);
+
+        // --- Conteudo Central ---
+        VBox centro = new VBox(24);
+        centro.setAlignment(Pos.CENTER);
+        centro.setPadding(new Insets(26, 36, 26, 36));
+
+        // Bloco de boas-vindas com Avatar Circular
+        HBox blocoUsuario = new HBox(18);
+        blocoUsuario.getStyleClass().add("card");
+        blocoUsuario.setAlignment(Pos.CENTER_LEFT);
+        blocoUsuario.setMaxWidth(640);
+        blocoUsuario.setPadding(new Insets(20, 26, 20, 26));
+
+        StackPane avatarWrap = ModalConfiguracoes.criarAvatarCircular(
+                usuarioAtual[0].getFotoPerfil(),
+                usuarioAtual[0].getNomeExibicao(),
+                82
         );
 
-        VBox painelMenu = new VBox(22);
-        painelMenu.setAlignment(Pos.CENTER);
-        painelMenu.setMaxWidth(540);
-        painelMenu.setPadding(new Insets(28));
-        painelMenu.setStyle(
-            "-fx-background-color: rgba(245, 240, 255, 0.88); " +
-            "-fx-background-radius: 24px; " +
-            "-fx-border-color: rgba(167, 139, 250, 0.65); " +
-            "-fx-border-width: 1.5px; " +
-            "-fx-border-radius: 24px; " +
-            "-fx-effect: dropshadow(three-pass-box, rgba(46, 16, 101, 0.18), 20, 0, 0, 8);"
+        VBox infoUsuario = new VBox(5);
+        Label lblSaudacao = new Label("Olá, " + usuarioAtual[0].getNomeExibicao() + "!");
+        lblSaudacao.getStyleClass().add("title-main");
+
+        Label lblDetalhes = new Label(montarSubtituloUsuario(usuarioAtual[0]));
+        lblDetalhes.getStyleClass().add("subtitle");
+
+        HBox badgesLinha = new HBox(8);
+        badgesLinha.setAlignment(Pos.CENTER_LEFT);
+        Label badgePerfil = new Label(usuarioAtual[0].getPerfil());
+        badgePerfil.getStyleClass().add("badge-accent");
+        badgesLinha.getChildren().add(badgePerfil);
+
+        if (usuarioAtual[0].isContaGoogleVinculada()) {
+            Label badgeGoogle = new Label("Google conectado");
+            badgeGoogle.getStyleClass().add("badge-status");
+            badgesLinha.getChildren().add(badgeGoogle);
+        }
+
+        infoUsuario.getChildren().addAll(lblSaudacao, lblDetalhes, badgesLinha);
+        blocoUsuario.getChildren().addAll(avatarWrap, infoUsuario);
+
+        // Cards dos Aplicativos
+        HBox cardsBox = new HBox(22);
+        cardsBox.setAlignment(Pos.CENTER);
+        cardsBox.setMaxWidth(640);
+
+        VBox cardAgenda = criarCardModulo(
+                "📇",
+                "Agenda de Contatos",
+                "Gerencie seus contatos privados, sincronizados com seu perfil e tema.",
+                "Abrir Agenda",
+                () -> abrirAgenda(usuarioAtual[0].getId())
         );
 
-        HBox containerApps = new HBox(22);
-        containerApps.setAlignment(Pos.CENTER);
-
-        VBox cardApp1 = criarCardApp("📇", "Agenda", "Agenda de contatos");
-        cardApp1.setOnMouseClicked(e -> {
-            int idUsuario = (usuarioLogado != null) ? usuarioLogado.getId() : 1;
-            abrirAgenda(idUsuario);
-        });
-
-        VBox cardApp2 = criarCardApp("🎮", "PokéIF", "Jogo PokéIF");
-        cardApp2.setOnMouseClicked(e -> {
-            int idUsuario = (usuarioLogado != null) ? usuarioLogado.getId() : 1;
-            abrirPokeIf(idUsuario);
-        });
-
-        containerApps.getChildren().addAll(cardApp1, cardApp2);
-
-        Button btnSair = new Button("Sair da conta");
-        btnSair.setStyle(
-            "-fx-background-color: linear-gradient(to right, #5b21b6, #6d28d9, #5b21b6); " +
-            "-fx-text-fill: white; " +
-            "-fx-font-weight: bold; " +
-            "-fx-font-size: 14px; " +
-            "-fx-background-radius: 14px; " +
-            "-fx-border-color: #4c1d95; " +
-            "-fx-border-width: 1.5px; " +
-            "-fx-border-radius: 14px; " +
-            "-fx-padding: 11px 28px; " +
-            "-fx-cursor: hand; " +
-            "-fx-effect: dropshadow(three-pass-box, rgba(76, 29, 149, 0.3), 8, 0, 0, 3);"
+        VBox cardPokeIf = criarCardModulo(
+                "🎮",
+                "PokéIF (RPG 2D)",
+                "Continue sua campanha no IF com salvamento automático no MySQL.",
+                "Jogar PokéIF",
+                () -> abrirPokeIf(usuarioAtual[0].getId())
         );
+
+        HBox.setHgrow(cardAgenda, Priority.ALWAYS);
+        HBox.setHgrow(cardPokeIf, Priority.ALWAYS);
+        cardsBox.getChildren().addAll(cardAgenda, cardPokeIf);
+
+        centro.getChildren().addAll(blocoUsuario, cardsBox);
+        root.setCenter(centro);
+
+        // --- Rodape ---
+        Label lblRodape = new Label("Escolha um módulo para começar • Preferências sincronizadas em tempo real");
+        lblRodape.getStyleClass().add("label-muted");
+        HBox footer = new HBox(lblRodape);
+        footer.getStyleClass().add("footer-bar");
+        footer.setAlignment(Pos.CENTER);
+        root.setBottom(footer);
+
+        // --- Acoes ---
+        Runnable atualizarCabecalhoUsuario = () -> {
+            Usuario u = usuarioAtual[0];
+            lblSaudacao.setText("Olá, " + u.getNomeExibicao() + "!");
+            lblDetalhes.setText(montarSubtituloUsuario(u));
+            ModalConfiguracoes.atualizarAvatarContainer(avatarWrap, u.getFotoPerfil(), u.getNomeExibicao(), 82);
+        };
+
+        btnConfig.setOnAction(e -> ModalConfiguracoes.mostrar(stage, usuarioAtual[0], atualizado -> {
+            usuarioAtual[0] = atualizado;
+            atualizarCabecalhoUsuario.run();
+        }));
+
         btnSair.setOnAction(e -> {
+            SomUtil.tocarAtencao();
             new Principal().start(stage);
         });
 
-        painelMenu.getChildren().addAll(containerApps, btnSair);
-
-        StackPane painelComEmblema = new StackPane();
-        painelComEmblema.setAlignment(Pos.BOTTOM_CENTER);
-        StackPane.setMargin(painelMenu, new Insets(0, 0, 14, 0));
-        painelComEmblema.getChildren().addAll(painelMenu, criarEmblemaPokebola());
-
-        conteudo.getChildren().addAll(topoBadge, lblTitulo, painelComEmblema);
-        rootStack.getChildren().addAll(fundoCanvas, conteudo);
-
-        Scene scene = new Scene(rootStack, 820, 680);
-
-        fundoCanvas.widthProperty().bind(scene.widthProperty());
-        fundoCanvas.heightProperty().bind(scene.heightProperty());
-        fundoCanvas.widthProperty().addListener((obs, o, n) -> desenharFundoTematico(fundoCanvas));
-        fundoCanvas.heightProperty().addListener((obs, o, n) -> desenharFundoTematico(fundoCanvas));
-
-        stage.setScene(scene);
-    }
-
-    // =========================================================================
-    // INTEGRACAO DOS MODULOS (AGENDA E POKEIF) VIA PROCESSO ISOLADO
-    // =========================================================================
-
-    private static void abrirPokeIf(int usuarioId) {
-        try {
-            File pastaRaiz = obterPastaRaiz();
-            File repoPokeIf = new File(pastaRaiz, "03-PokeIf");
-            File subPokeIf = new File(repoPokeIf, "src" + File.separator + "PokeIf");
-
-            List<String> cp = new ArrayList<>();
-            carregarEntradasClasspath(subPokeIf, cp);
-            carregarEntradasClasspath(repoPokeIf, cp);
-
-            adicionarDiretorioSeExistir(new File(subPokeIf, "bin"), cp);
-            adicionarDiretorioSeExistir(new File(repoPokeIf, "bin"), cp);
-            adicionarDiretorioSeExistir(new File(subPokeIf, "target" + File.separator + "classes"), cp);
-            adicionarDiretorioSeExistir(new File(repoPokeIf, "target" + File.separator + "classes"), cp);
-            adicionarDiretorioSeExistir(new File(subPokeIf, "res"), cp);
-            adicionarDiretorioSeExistir(new File(repoPokeIf, "res"), cp);
-
-            adicionarJarsPasta(new File(subPokeIf, "lib"), cp);
-            adicionarJarsPasta(new File(repoPokeIf, "lib"), cp);
-            adicionarDependenciasDoClasspathAtual(cp);
-
-            if (!classeExisteNoClasspath(cp, "Principal/Principal.class")) {
-                mostrarAviso("PokéIF não compilado",
-                    "Não encontrei os arquivos compilados (.class) do PokéIF.\n" +
-                    "No Eclipse, abra o projeto PokeIf e salve um arquivo (Ctrl+S) para compilar.");
-                return;
+        // Ao voltar para a janela do Menu (ex.: depois de mudar tema/foto na Agenda), sincroniza tudo
+        stage.focusedProperty().addListener((obs, estavaFocada, estaFocada) -> {
+            if (estaFocada && stage.getScene() != null && stage.getScene().getRoot() == root) {
+                TemaUtil.recarregarDoPreferences();
+                int id = usuarioAtual[0].getId();
+                if (id > 0) {
+                    Thread sync = new Thread(() -> {
+                        try {
+                            Usuario atualizado = usuarioDAO.buscarPorId(id);
+                            if (atualizado != null) {
+                                TemaUtil.carregarPreferenciasDoBanco(id);
+                                Platform.runLater(() -> {
+                                    usuarioAtual[0] = atualizado;
+                                    atualizarCabecalhoUsuario.run();
+                                });
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }, "sdamk-menu-sync");
+                    sync.setDaemon(true);
+                    sync.start();
+                }
             }
+        });
 
-            File dirExecucao = subPokeIf.isDirectory() ? subPokeIf : repoPokeIf;
-            String javaBin = obterExecutavelJava();
-            String classpath = String.join(File.pathSeparator, cp);
-
-            ProcessBuilder pb = new ProcessBuilder(
-                javaBin,
-                "-cp", classpath,
-                "Principal.Principal",
-                String.valueOf(usuarioId)
-            );
-            pb.directory(dirExecucao);
-            pb.inheritIO();
-            pb.start();
-
-            System.out.println("[MENU] PokéIF iniciado para usuario_id=" + usuarioId);
-
-        } catch (Exception ex) {
-            ex.printStackTrace();
-            mostrarAviso("Erro ao abrir PokéIF", "Não foi possível iniciar o jogo:\n" + ex.getMessage());
-        }
+        Scene scene = new Scene(root, 840, 640);
+        TemaUtil.aplicarTema(scene);
+        stage.setScene(scene);
+        stage.centerOnScreen();
     }
+
+    private static VBox criarCardModulo(String icone, String titulo, String descricao, String textoBotao, Runnable acao) {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("menu-card");
+        card.setAlignment(Pos.CENTER);
+        card.setPrefWidth(300);
+        card.setMinHeight(240);
+
+        Label lblIcone = new Label(icone);
+        lblIcone.setStyle("-fx-font-size: 42px;");
+
+        Label lblTitulo = new Label(titulo);
+        lblTitulo.getStyleClass().add("title-section");
+
+        Label lblDesc = new Label(descricao);
+        lblDesc.getStyleClass().add("subtitle");
+        lblDesc.setWrapText(true);
+        lblDesc.setAlignment(Pos.CENTER);
+        lblDesc.setStyle("-fx-text-alignment: center;");
+
+        Region espaco = new Region();
+        VBox.setVgrow(espaco, Priority.ALWAYS);
+
+        Button btnAbrir = new Button(textoBotao);
+        btnAbrir.getStyleClass().add("btn-primary");
+        btnAbrir.setMaxWidth(Double.MAX_VALUE);
+        SomUtil.anexarSomBotao(btnAbrir);
+        btnAbrir.setOnAction(e -> acao.run());
+
+        card.setOnMouseClicked(e -> {
+            if (e.getTarget() != btnAbrir) {
+                SomUtil.tocarClique();
+                acao.run();
+            }
+        });
+
+        card.getChildren().addAll(lblIcone, lblTitulo, lblDesc, espaco, btnAbrir);
+        return card;
+    }
+
+    private static String montarSubtituloUsuario(Usuario u) {
+        StringBuilder sb = new StringBuilder("@").append(u.getLogin());
+        if (u.getEmail() != null && !u.getEmail().isBlank()) {
+            sb.append("  •  ").append(u.getEmail());
+        }
+        return sb.toString();
+    }
+
+    // =========================================================================
+    // LANCAMENTO DOS MODULOS (02-AgendaContatos e 03-PokeIf)
+    // =========================================================================
 
     private static void abrirAgenda(int usuarioId) {
         try {
             File pastaRaiz = obterPastaRaiz();
-            File pastaAgenda = new File(pastaRaiz, "02-AgendaContatos" + File.separator + "src" + File.separator + "AgendaContatos");
+            File pastaAgenda = resolverPastaModulo(
+                    pastaRaiz,
+                    "02-AgendaContatos" + File.separator + "src" + File.separator + "AgendaContatos",
+                    "modules" + File.separator + "02-AgendaContatos"
+            );
+
             File targetClasses = new File(pastaAgenda, "target" + File.separator + "classes");
             File binAgenda = new File(pastaAgenda, "bin");
+            File resourcesAgenda = new File(pastaAgenda, ".." + File.separator + ".." + File.separator + "resources");
+            File resourcesLocal = new File(pastaAgenda, "resources");
 
             if (!targetClasses.exists() && !binAgenda.exists()) {
                 mostrarAviso("Agenda não compilada",
-                    "Pastas target/classes e bin não encontradas em:\n" + pastaAgenda.getAbsolutePath() +
-                    "\n\nNo Eclipse, atualize o projeto AgendaContatos e tente novamente.");
+                        "Pastas target/classes e bin não encontradas em:\n" + pastaAgenda.getAbsolutePath()
+                                + "\n\nNo Eclipse, atualize/compile o projeto AgendaContatos e tente novamente.");
                 return;
             }
 
@@ -205,296 +291,164 @@ public class TelaMenu {
             if (binAgenda.exists()) {
                 cp.add(binAgenda.getAbsolutePath());
             }
-
-            adicionarJarsPasta(new File(pastaAgenda, "lib"), cp);
-
-            // Reaproveita todas as bibliotecas .jar do Maven atual (JavaFX 21 + MySQL) sem colidir classes do Login
-            String classpathAtual = System.getProperty("java.class.path", "");
-            for (String entrada : classpathAtual.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
-                if (entrada.toLowerCase().endsWith(".jar") && !cp.contains(entrada)) {
-                    cp.add(entrada);
-                }
+            if (resourcesLocal.exists()) {
+                cp.add(resourcesLocal.getAbsolutePath());
+            }
+            if (resourcesAgenda.exists()) {
+                cp.add(resourcesAgenda.getCanonicalPath());
             }
 
-            String javaBin = obterExecutavelJava();
-            String classpath = String.join(File.pathSeparator, cp);
+            adicionarJarsPasta(new File(pastaAgenda, "lib"), cp);
+            adicionarJarsDoClasspathAtual(cp, false);
 
             ProcessBuilder pb = new ProcessBuilder(
-                javaBin,
-                "-Dfile.encoding=UTF-8",
-                "-cp", classpath,
-                "br.edu.principal.Principal",
-                String.valueOf(usuarioId)
+                    obterExecutavelJava(),
+                    "-Dfile.encoding=UTF-8",
+                    "-cp", String.join(File.pathSeparator, cp),
+                    "br.edu.principal.Principal",
+                    String.valueOf(usuarioId)
             );
             pb.directory(pastaAgenda);
             pb.inheritIO();
             pb.start();
 
-            System.out.println("[MENU] Agenda de Contatos (JavaFX) iniciada para usuario_id=" + usuarioId);
+            System.out.println("[MENU] Agenda de Contatos (JavaFX V2) iniciada para usuario_id=" + usuarioId);
 
         } catch (Exception ex) {
             ex.printStackTrace();
+            SomUtil.tocarErro();
             mostrarAviso("Erro ao abrir Agenda", "Não foi possível iniciar a Agenda:\n" + ex.getMessage());
         }
     }
 
-    private static void carregarEntradasClasspath(File pastaProjeto, List<String> cp) {
-        if (pastaProjeto == null || !pastaProjeto.isDirectory()) return;
-        File arquivoClasspath = new File(pastaProjeto, ".classpath");
-        if (!arquivoClasspath.isFile()) return;
-
+    private static void abrirPokeIf(int usuarioId) {
         try {
-            String xml = Files.readString(arquivoClasspath.toPath(), StandardCharsets.UTF_8);
-            Matcher tagMatcher = Pattern.compile("<classpathentry\\b([^>]*)>").matcher(xml);
-            while (tagMatcher.find()) {
-                String attrs = tagMatcher.group(1);
-                String kind = extrairAtributoXml(attrs, "kind");
-                String pathRel = extrairAtributoXml(attrs, "path");
-                if (("lib".equals(kind) || "output".equals(kind)) && pathRel != null) {
-                    File alvo = new File(pathRel);
-                    if (!alvo.isAbsolute()) {
-                        alvo = new File(pastaProjeto, pathRel);
-                    }
-                    adicionarCaminhoUnico(alvo, cp);
-                }
+            File pastaRaiz = obterPastaRaiz();
+            File pastaPokeIf = resolverPastaModulo(
+                    pastaRaiz,
+                    "03-PokeIf" + File.separator + "src" + File.separator + "PokeIf",
+                    "modules" + File.separator + "03-PokeIf"
+            );
+
+            File binPokeIf = new File(pastaPokeIf, "bin");
+            File targetClasses = new File(pastaPokeIf, "target" + File.separator + "classes");
+            File resPokeIf = new File(pastaPokeIf, "res");
+
+            if (!binPokeIf.exists() && !targetClasses.exists()) {
+                mostrarAviso("PokéIF não compilado",
+                        "Pasta bin não encontrada em:\n" + pastaPokeIf.getAbsolutePath()
+                                + "\n\nAbra o projeto 03-PokeIf no Eclipse para compilar e tente novamente.");
+                return;
             }
-        } catch (Exception ignored) {
-        }
-    }
 
-    private static String extrairAtributoXml(String attrs, String nomeAtributo) {
-        Matcher m = Pattern.compile("\\b" + nomeAtributo + "\\s*=\\s*\"([^\"]+)\"").matcher(attrs);
-        return m.find() ? m.group(1) : null;
-    }
-
-    private static boolean classeExisteNoClasspath(List<String> cp, String caminhoRelativoClass) {
-        for (String entrada : cp) {
-            File base = new File(entrada);
-            if (base.isDirectory() && new File(base, caminhoRelativoClass).isFile()) {
-                return true;
+            List<String> cp = new ArrayList<>();
+            if (binPokeIf.exists()) {
+                cp.add(binPokeIf.getAbsolutePath());
             }
-        }
-        return false;
-    }
-
-    private static void adicionarDiretorioSeExistir(File dir, List<String> cp) {
-        if (dir != null && dir.isDirectory()) {
-            adicionarCaminhoUnico(dir, cp);
-        }
-    }
-
-    private static void adicionarCaminhoUnico(File arquivoOuPasta, List<String> cp) {
-        if (arquivoOuPasta == null || !arquivoOuPasta.exists()) return;
-        try {
-            String abs = arquivoOuPasta.getCanonicalPath();
-            if (!cp.contains(abs)) {
-                cp.add(abs);
+            if (targetClasses.exists()) {
+                cp.add(targetClasses.getAbsolutePath());
             }
-        } catch (Exception ignored) {
+            if (resPokeIf.exists()) {
+                cp.add(resPokeIf.getAbsolutePath());
+            }
+
+            adicionarJarsPasta(new File(pastaPokeIf, "lib"), cp);
+            // Injeta automaticamente o mysql-connector-j (e dependencias necessarias) no classpath do jogo
+            adicionarJarsDoClasspathAtual(cp, true);
+
+            ProcessBuilder pb = new ProcessBuilder(
+                    obterExecutavelJava(),
+                    "-Dfile.encoding=UTF-8",
+                    "-cp", String.join(File.pathSeparator, cp),
+                    "Principal.Principal",
+                    String.valueOf(usuarioId)
+            );
+            pb.directory(pastaPokeIf);
+            pb.inheritIO();
+            pb.start();
+
+            System.out.println("[MENU] PokéIF iniciado para usuario_id=" + usuarioId);
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            SomUtil.tocarErro();
+            mostrarAviso("Erro ao abrir PokéIF", "Não foi possível iniciar o jogo PokéIF:\n" + ex.getMessage());
         }
     }
 
     private static File obterPastaRaiz() {
-        File dirAtual = new File(System.getProperty("user.dir"));
-        File pai = dirAtual.getParentFile();
-        return (pai != null) ? pai : dirAtual;
+        File atual = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        File cursor = atual;
+        for (int i = 0; i < 4 && cursor != null; i++) {
+            if (new File(cursor, "02-AgendaContatos").exists()
+                    || new File(cursor, "03-PokeIf").exists()
+                    || new File(cursor, "modules").exists()) {
+                return cursor;
+            }
+            cursor = cursor.getParentFile();
+        }
+        return atual.getParentFile() != null ? atual.getParentFile() : atual;
+    }
+
+    private static File resolverPastaModulo(File pastaRaiz, String caminhoDev, String caminhoDist) {
+        File dev = new File(pastaRaiz, caminhoDev);
+        if (dev.exists()) {
+            return dev;
+        }
+        File dist = new File(pastaRaiz, caminhoDist);
+        if (dist.exists()) {
+            return dist;
+        }
+        return dev;
     }
 
     private static String obterExecutavelJava() {
         String javaHome = System.getProperty("java.home");
-        File javaExe = new File(javaHome, "bin" + File.separator + "java.exe");
-        if (javaExe.exists()) {
-            return javaExe.getAbsolutePath();
-        }
-        return new File(javaHome, "bin" + File.separator + "java").getAbsolutePath();
+        boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        File executavel = new File(javaHome, "bin" + File.separator + (windows ? "java.exe" : "java"));
+        return executavel.exists() ? executavel.getAbsolutePath() : "java";
     }
 
-    private static void adicionarDependenciasDoClasspathAtual(List<String> cp) {
+    private static void adicionarJarsPasta(File pastaLib, List<String> cp) {
+        if (pastaLib == null || !pastaLib.isDirectory()) {
+            return;
+        }
+        File[] arquivos = pastaLib.listFiles((dir, name) -> name.toLowerCase().endsWith(".jar"));
+        if (arquivos == null) {
+            return;
+        }
+        for (File jar : arquivos) {
+            String caminho = jar.getAbsolutePath();
+            if (!cp.contains(caminho)) {
+                cp.add(caminho);
+            }
+        }
+    }
+
+    private static void adicionarJarsDoClasspathAtual(List<String> cp, boolean somenteMysql) {
         String classpathAtual = System.getProperty("java.class.path", "");
         for (String entrada : classpathAtual.split(Pattern.quote(File.pathSeparator))) {
             String lower = entrada.toLowerCase();
-            if ((lower.contains("mysql-connector") || lower.contains("gson")) && !cp.contains(entrada)) {
+            if (!lower.endsWith(".jar")) {
+                continue;
+            }
+            if (somenteMysql && !lower.contains("mysql") && !lower.contains("protobuf")) {
+                continue;
+            }
+            if (!cp.contains(entrada)) {
                 cp.add(entrada);
             }
         }
     }
 
-    private static void adicionarJarsPasta(File pastaLib, List<String> cp) {
-        if (pastaLib != null && pastaLib.isDirectory()) {
-            File[] arquivos = pastaLib.listFiles();
-            if (arquivos != null) {
-                for (File f : arquivos) {
-                    if (f.getName().toLowerCase().endsWith(".jar")) {
-                        adicionarCaminhoUnico(f, cp);
-                    }
-                }
-            }
-        }
-    }
-
-    // =========================================================================
-    // COMPONENTES VISUAIS (INALTERADOS)
-    // =========================================================================
-
-    private static VBox criarCardApp(String icone, String titulo, String descricao) {
-        VBox card = new VBox(8);
-        card.setAlignment(Pos.CENTER);
-        card.setPrefSize(200, 185);
-        card.setPadding(new Insets(20));
-
-        Label lblAba = new Label(titulo.toUpperCase());
-        lblAba.setStyle(
-            "-fx-background-color: linear-gradient(to right, #4c1d95, #6d28d9); " +
-            "-fx-text-fill: white; " +
-            "-fx-font-size: 11px; " +
-            "-fx-font-weight: bold; " +
-            "-fx-padding: 3px 12px; " +
-            "-fx-background-radius: 999px;"
-        );
-
-        Label lblIcone = new Label(icone);
-        lblIcone.setStyle("-fx-font-size: 38px;");
-
-        Label lblNome = new Label(titulo);
-        lblNome.setStyle("-fx-text-fill: #2e1065; -fx-font-size: 19px; -fx-font-weight: bold;");
-
-        Label lblDesc = new Label(descricao);
-        lblDesc.setStyle("-fx-text-fill: #5b21b6; -fx-font-size: 12px; -fx-font-weight: bold;");
-
-        String estiloNormal =
-            "-fx-background-color: white; " +
-            "-fx-background-radius: 18px; " +
-            "-fx-border-color: #5b21b6; " +
-            "-fx-border-width: 1.5px; " +
-            "-fx-border-radius: 18px; " +
-            "-fx-effect: dropshadow(three-pass-box, rgba(76, 29, 149, 0.15), 12, 0, 0, 4); " +
-            "-fx-cursor: hand;";
-
-        String estiloHover =
-            "-fx-background-color: #faf5ff; " +
-            "-fx-background-radius: 18px; " +
-            "-fx-border-color: #eab308; " +
-            "-fx-border-width: 2px; " +
-            "-fx-border-radius: 18px; " +
-            "-fx-effect: dropshadow(three-pass-box, rgba(76, 29, 149, 0.32), 18, 0, 0, 7); " +
-            "-fx-scale-x: 1.04; -fx-scale-y: 1.04; " +
-            "-fx-cursor: hand;";
-
-        card.setStyle(estiloNormal);
-        card.setOnMouseEntered(e -> card.setStyle(estiloHover));
-        card.setOnMouseExited(e -> card.setStyle(estiloNormal));
-
-        card.getChildren().addAll(lblAba, lblIcone, lblNome, lblDesc);
-        return card;
-    }
-
-    private static StackPane criarBadgeTopo() {
-        StackPane badge = new StackPane();
-        Circle externo = new Circle(38);
-        externo.setFill(Color.web("#5b21b6"));
-        externo.setStroke(Color.web("#c4b5fd"));
-        externo.setStrokeWidth(3);
-        externo.setEffect(new DropShadow(10, Color.rgb(76, 29, 149, 0.35)));
-
-        SVGPath iconeUsuario = new SVGPath();
-        iconeUsuario.setContent(
-            "M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"
-        );
-        double escala = 28.0 / 24.0;
-        iconeUsuario.setScaleX(escala);
-        iconeUsuario.setScaleY(escala);
-        iconeUsuario.setFill(Color.WHITE);
-
-        badge.getChildren().addAll(externo, iconeUsuario);
-        return badge;
-    }
-
-    private static StackPane criarEmblemaPokebola() {
-        StackPane emblem = new StackPane();
-        emblem.setPrefSize(34, 34);
-        emblem.setMaxSize(34, 34);
-
-        Circle bg = new Circle(16, Color.web("#f5f0ff"));
-        bg.setStroke(Color.web("#4c1d95"));
-        bg.setStrokeWidth(2.5);
-
-        SVGPath pokebola = new SVGPath();
-        pokebola.setContent("M16 3 A13 13 0 0 1 29 16 L19 16 A3 3 0 0 0 13 16 L3 16 A13 13 0 0 1 16 3 Z");
-        pokebola.setFill(Color.web("#4c1d95"));
-
-        Circle centro = new Circle(4, Color.web("#4c1d95"));
-        Circle miolo = new Circle(1.8, Color.WHITE);
-
-        emblem.getChildren().addAll(bg, pokebola, centro, miolo);
-        return emblem;
-    }
-
-    private static void desenharFundoTematico(Canvas canvas) {
-        double w = canvas.getWidth();
-        double h = canvas.getHeight();
-        if (w <= 0 || h <= 0) return;
-
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        LinearGradient baseGrad = new LinearGradient(
-            0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
-            new Stop(0, Color.web("#f7f4ff")),
-            new Stop(0.5, Color.web("#efe6ff")),
-            new Stop(1, Color.web("#e3d2ff"))
-        );
-        gc.setFill(baseGrad);
-        gc.fillRect(0, 0, w, h);
-
-        desenharMarcaPokebola(gc, w * 0.90, h * 0.25, 130, Color.rgb(109, 40, 217, 0.22));
-        desenharMarcaPokebola(gc, w * 0.23, h * 0.24, 34, Color.rgb(139, 92, 246, 0.22));
-        desenharMarcaPokebola(gc, w * 0.93, h * 0.56, 36, Color.rgb(139, 92, 246, 0.22));
-        desenharMarcaPokebola(gc, w * 0.03, h * 0.65, 95, Color.rgb(139, 92, 246, 0.20));
-        desenharMarcaPokebola(gc, w * 0.07, h * 0.85, 28, Color.rgb(139, 92, 246, 0.20));
-
-        gc.setFill(Color.web("#facc15"));
-        gc.fillPolygon(
-            new double[]{0, w * 0.26, w * 0.04, 0},
-            new double[]{0, 0, h * 0.36, h * 0.43},
-            4
-        );
-
-        gc.setFill(Color.web("#4c1d95"));
-        gc.fillPolygon(
-            new double[]{w * 0.14, w * 0.33, w * 0.11, 0, 0},
-            new double[]{0, 0, h * 0.22, h * 0.35, h * 0.17},
-            5
-        );
-
-        gc.setFill(Color.web("#4c1d95"));
-        gc.fillPolygon(
-            new double[]{w * 0.72, w, w, w * 0.52},
-            new double[]{h, h * 0.66, h, h},
-            4
-        );
-
-        gc.setFill(Color.web("#facc15"));
-        gc.fillPolygon(
-            new double[]{w * 0.83, w, w, w * 0.67},
-            new double[]{h, h * 0.79, h * 0.84, h},
-            4
-        );
-    }
-
-    private static void desenharMarcaPokebola(GraphicsContext gc, double cx, double cy, double r, Color cor) {
-        gc.save();
-        gc.setStroke(cor);
-        gc.setLineWidth(Math.max(2, r * 0.11));
-        gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
-        gc.strokeLine(cx - r, cy, cx - r * 0.32, cy);
-        gc.strokeLine(cx + r * 0.32, cy, cx + r, cy);
-        gc.strokeOval(cx - r * 0.32, cy - r * 0.32, r * 0.64, r * 0.64);
-        gc.restore();
-    }
-
-    private static void mostrarAviso(String titulo, String msg) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+    private static void mostrarAviso(String titulo, String mensagem) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
         alert.setTitle(titulo);
         alert.setHeaderText(null);
-        alert.setContentText(msg);
+        alert.setContentText(mensagem);
+        TemaUtil.aplicarTema(alert.getDialogPane().getScene());
+        Stage alertStage = (Stage) alert.getDialogPane().getScene().getWindow();
+        TemaUtil.aplicarIcone(alertStage);
         alert.showAndWait();
     }
 }
