@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS pokeif_progresso (
     chefe_godtheus_derrotado BOOLEAN NOT NULL DEFAULT FALSE,
     chefe_tho_derrotado BOOLEAN NOT NULL DEFAULT FALSE,
     chefe_oger_derrotado BOOLEAN NOT NULL DEFAULT FALSE,
+    pokebolas INT NOT NULL DEFAULT 5,
+    final_jogo VARCHAR(30) NOT NULL DEFAULT 'NENHUM',
+    wilson_derrotado BOOLEAN NOT NULL DEFAULT FALSE,
     atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_progresso_usuario
         FOREIGN KEY (usuario_id) REFERENCES usuarios(id)

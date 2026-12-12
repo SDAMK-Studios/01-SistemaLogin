@@ -51,22 +51,26 @@ public class InicializadorBanco {
             );
 
             stmt.executeUpdate(
-                "CREATE TABLE IF NOT EXISTS pokeif_progresso (" +
-                "  usuario_id INT PRIMARY KEY," +
-                "  inicial_escolhido BOOLEAN NOT NULL DEFAULT FALSE," +
-                "  mapa_atual INT NOT NULL DEFAULT 1," +
-                "  pos_x INT NOT NULL DEFAULT 0," +
-                "  pos_y INT NOT NULL DEFAULT 0," +
-                "  corredor_liberado BOOLEAN NOT NULL DEFAULT FALSE," +
-                "  chefe_igor_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
-                "  chefe_godtheus_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
-                "  chefe_tho_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
-                "  chefe_oger_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
-                "  atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP," +
-                "  CONSTRAINT fk_progresso_usuario FOREIGN KEY (usuario_id) " +
-                "    REFERENCES usuarios(id) ON DELETE CASCADE" +
-                ")"
-            );
+                    "CREATE TABLE IF NOT EXISTS pokeif_progresso (" +
+                    "  usuario_id INT PRIMARY KEY," +
+                    "  inicial_escolhido BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  mapa_atual INT NOT NULL DEFAULT 1," +
+                    "  pos_x INT NOT NULL DEFAULT 0," +
+                    "  pos_y INT NOT NULL DEFAULT 0," +
+                    "  corredor_liberado BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  chefe_igor_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  chefe_godtheus_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  chefe_tho_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  chefe_oger_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  pokebolas INT NOT NULL DEFAULT 5," +
+                    "  final_jogo VARCHAR(30) NOT NULL DEFAULT 'NENHUM'," +
+                    "  wilson_derrotado BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP," +
+                    "  CONSTRAINT fk_progresso_usuario FOREIGN KEY (usuario_id) " +
+                    "    REFERENCES usuarios(id) ON DELETE CASCADE" +
+                    ")"
+                );
+            
 
             stmt.executeUpdate(
                 "CREATE TABLE IF NOT EXISTS pokeif_equipe (" +
