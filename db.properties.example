@@ -1,0 +1,25 @@
+# ==============================================================================
+# SDAMK Studios - Configuracao de Banco de Dados (Arquitetura Hibrida V2)
+# Copie este arquivo para "db.properties" e preencha suas credenciais reais.
+# ATENCAO: Nunca faca commit do arquivo "db.properties" real no GitHub!
+# ==============================================================================
+
+# --- SERVIDOR MYSQL NA NUVEM (PRIMARIO) ---
+# Deixe "false" enquanto estiver desenvolvendo so localmente.
+# Na Etapa 6, ao criar o banco gratuito (Aiven / Clever Cloud), mude para "true".
+db.cloud.enabled=false
+db.cloud.host=seu-servidor.aivencloud.com
+db.cloud.port=3306
+db.cloud.database=sdamk_db
+db.cloud.user=avnadmin
+db.cloud.password=SUA_SENHA_AQUI
+db.cloud.sslMode=REQUIRED
+db.cloud.connectTimeoutMs=3500
+
+# --- SERVIDOR MYSQL LOCAL (FALLBACK AUTOMATICO) ---
+# Usado automaticamente se a nuvem estiver desativada, offline ou bloqueada.
+db.local.host=localhost
+db.local.port=3306
+db.local.database=sdamk_db
+db.local.user=root
+db.local.password=toor
